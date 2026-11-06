@@ -452,7 +452,8 @@ This list includes the following elements:
 
 (defun org-media-note--element-context ()
   "Return a list with info about the media-relevant element at point.
-This function handles both links and org-cite citation references.
+This function handles links, org-cite citation references, and a
+node property whose value is an http(s) URL.
 This list includes the following elements:
 - element type (link type for links, 'citation' for citation-reference).
 - file absolute path or URL path.
@@ -501,6 +502,14 @@ This list includes the following elements:
                           (org-media-note-cite--path cite-key))))
         (if cite-path
             (list "citation" cite-path nil nil)
+          (list nil nil nil nil))))
+
+     ;; Property values are raw text, so a plain URL inside a drawer
+     ;; is not a link object.  Recognize it only on that property line.
+     ((eq (org-element-type element) 'node-property)
+      (let ((value (org-element-property :value element)))
+        (if (org-media-note--online-video-p value)
+            (list "https" value nil nil)
           (list nil nil nil nil))))
      
      ;; Default case: no relevant element found
@@ -603,6 +612,10 @@ This list includes the following elements:
                            (when (member link-type '("file" "http" "https" "attachment" "audio"
                                                      "video" "audiocite" "videocite"))
                              link-type)))
+                        ((and (eq (org-element-type element) 'node-property)
+                              (org-media-note--online-video-p
+                               (org-element-property :value element)))
+                         "https")
                         (t nil)))
          (key (org-media-note--current-citation-key))
          (ref-mode (org-media-note-ref-cite-p)))
