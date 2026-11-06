@@ -214,7 +214,7 @@
   ["Import from\n"
    [("s" "Subtitle" org-media-note-insert-note-from-subtitle)
     ("c" "Chapter" org-media-note-insert-note-from-chapter-list)]
-   [("t" "Org-timer item" org-media-note-convert-from-org-timer)
+   [("t" "Timestamps" org-media-note-convert-timestamps)
     ("p" "PBF (Potplayer)" org-media-note-insert-note-from-pbf)
     ("n" "Noted" org-media-note-insert-note-from-noted)]])
 

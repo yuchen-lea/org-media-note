@@ -167,7 +167,7 @@ Secondary Menu - Import Options:
 
 + =I p= Import from PotPlayer PBF file (=org-media-note-insert-note-from-pbf=)
 + =I n= Import from Noted TXT file (=org-media-note-insert-note-from-noted=)
-+ =I t= Import from org-timer (=org-media-note-convert-from-org-timer=)
++ =I t= Import from timestamps (=org-media-note-convert-timestamps=)
 + =I s= Import from srt (=org-media-note-insert-note-from-srt=)
 + =I c= Import from the chapter list (=org-media-note-insert-note-from-chapter-list=)
 

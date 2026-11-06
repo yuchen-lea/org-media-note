@@ -21,8 +21,78 @@
           (const :tag "Never" never)
           (const :tag "Ask" ask)))
 
+(defcustom org-media-note-timestamp-format-styles
+  '(("org-timer" 
+     :description "Org Timer format 00:00:26 ::"
+     :pattern (lambda () (concat org-media-note--hms-timestamp-pattern "::")))
+    ("parentheses"
+     :description "Parentheses format (00:00:26)"
+     :pattern (lambda () (concat "(" org-media-note--hms-timestamp-pattern ")")))
+    ("plain"
+     :description "Plain timestamp format 00:00:26"
+     :pattern (lambda () org-media-note--hms-timestamp-pattern)))
+  "Timestamp format styles configuration.
+
+Each style contains:
+- Name: unique identifier for the style
+- :description: description of the style  
+- :pattern: function that returns the regex pattern for this style"
+  :type '(alist :key-type string
+                :value-type (plist :options
+                                   ((:description string)
+                                    (:pattern function)))))
+
 
 ;;;; utils
+
+(defun org-media-note--detect-timestamp-formats ()
+  "Detect timestamp format types present in the current buffer.
+Returns a list containing the names of detected formats."
+  (let ((detected-formats '())
+        (current-pos (point)))
+    (save-excursion
+      (save-restriction
+        (org-narrow-to-subtree)
+        (goto-char (point-min))
+        ;; Detect each format
+        (dolist (style org-media-note-timestamp-format-styles)
+          (let* ((style-name (car style))
+                 (pattern-func (plist-get (cdr style) :pattern))
+                 (pattern (funcall pattern-func)))
+            (goto-char (point-min))
+            (when (re-search-forward pattern nil t)
+              (push style-name detected-formats))))
+        (widen)))
+    (goto-char current-pos)
+    (nreverse detected-formats)))
+
+(defun org-media-note--get-timestamp-format-choices ()
+  "Get user selectable timestamp format options.
+Includes detected formats and 'all formats' option."
+  (let ((detected-formats (org-media-note--detect-timestamp-formats)))
+    (if detected-formats
+        (append detected-formats '("all"))
+      ;; If no formats detected, provide all available formats
+      (append (mapcar #'car org-media-note-timestamp-format-styles) '("all")))))
+
+(defun org-media-note--select-timestamp-format ()
+  "Let user select timestamp format to process.
+Returns selected format name or list of format names (if 'all' is selected)."
+  (let* ((choices (org-media-note--get-timestamp-format-choices))
+         (choice-alist (mapcar (lambda (format-name)
+                                 (if (string= format-name "all")
+                                     (cons "All formats" format-name)
+                                   (let ((style (assoc format-name org-media-note-timestamp-format-styles)))
+                                     (cons (plist-get (cdr style) :description) format-name))))
+                               choices))
+         (selected-desc (funcall org-media-note-select-function
+                                "Select timestamp format to convert: "
+                                (mapcar #'car choice-alist)))
+         (selected-format (cdr (assoc selected-desc choice-alist))))
+    (if (string= selected-format "all")
+        (mapcar #'car org-media-note-timestamp-format-styles)
+      (list selected-format))))
+
 (defun org-media-note--import-context (&optional throw-error-on-mismatch)
   "Resolve the source media file or URL and determine media type."
   (cl-multiple-value-bind (_ key file-or-url-from-key)
@@ -179,8 +249,8 @@ Currently supports SRT, VTT, and ASS."
       ;; Process each subtitle block
       (while (search-timestamp)
         (let ((time-a (match-string 1))
-              (time-b (match-string 3))
-              (note-block (match-string 5))
+              (time-b (match-string 4))
+              (note-block (match-string 7))
               (beg (match-beginning 0))
               (end (match-end 0)))
           ;; Check if note-block contains vtt time-synchronized text formatting
@@ -380,35 +450,36 @@ The source of the subtitle counld be:
                     (point-max))
     (buffer-string)))
 
-;;;; import org-timer:
-(defun org-media-note-convert-from-org-timer ()
-  "Convert `org-timer' to media link."
+;;;; Convert timestamps:
+(defun org-media-note-convert-timestamps ()
+  "Convert timestamps to media links.
+Supports multiple timestamp formats including:
+- 00:00:26 :: (org-timer format)
+- (00:00:26) (parentheses format)  
+- 00:00:26 (plain timestamp format)"
   (interactive)
-  (let* (key source-media media-link-type media-file)
-    (if (org-media-note-ref-cite-p)
-        (progn
-          (setq key (org-media-note--current-citation-key))
-          (setq source-media (org-media-note-cite--file-path key))
-          (setq media-file key)
-          (setq media-link-type (format "%scite" (org-media-note--file-media-type source-media))))
-      (progn
-        (setq source-media (or
-                            (mpv-get-property "path")
-                            (read-file-name "Find media file:")))
-        (setq media-file (org-media-note--format-file-path source-media))
-        (setq media-link-type (org-media-note--file-media-type source-media))))
-    (save-excursion
-      (org-narrow-to-subtree)
-      (goto-char (point-min))
-      (while (re-search-forward (concat org-media-note--hms-timestamp-pattern "::")
-                                nil t)
-        (let* ((hms (buffer-substring (match-beginning 1)
-                                      (match-end 1))))
-          (replace-match (format "[[%s:%s#%s][%s]] " media-link-type
-                                 media-file hms hms)
-                         'fixedcase)))
-      (widen))))
-
+  (cl-multiple-value-bind (source-media _ media-link-type _)
+      (org-media-note--import-context t)
+    
+    ;; Let user select formats to process
+    (let ((selected-formats (org-media-note--select-timestamp-format)))
+      (save-excursion
+        (org-narrow-to-subtree)
+        (goto-char (point-min))
+        
+        ;; Process each selected format
+        (dolist (format-name selected-formats)
+          (let* ((style (assoc format-name org-media-note-timestamp-format-styles))
+                 (pattern-func (plist-get (cdr style) :pattern))
+                 (pattern (funcall pattern-func)))
+            (goto-char (point-min))
+            (while (re-search-forward pattern nil t)
+              (let* ((hms (buffer-substring (match-beginning 1)
+                                            (match-end 1))))
+                (replace-match (format "[[%s:%s#%s][%s]] " media-link-type
+                                       source-media hms hms)
+                               'fixedcase)))))
+        (widen)))))
 
 ;;;; import chapter list:
 (defun org-media-note-insert-note-from-chapter-list ()

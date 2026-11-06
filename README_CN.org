@@ -164,7 +164,7 @@
 
 + =I s= 从 srt 字幕文件导入，会尝试搜寻同名srt (=org-media-note-insert-note-from-srt=)
 + =I c= 从章节列表导入 (=org-media-note-insert-note-from-chapter-list=)
-+ =I t= 从 org-timer 形式的列表导入笔记 (=org-media-note-convert-from-org-timer=)
++ =I t= 从时间戳格式导入笔记 (=org-media-note-convert-timestamps=)
 + =I p= 从已有的PotPlayer PBF文件导入笔记，会尝试搜寻当前条目对应的媒体文件的同名PBF (=org-media-note-insert-note-from-pbf=)
 + =I n= 从已有的Noted TXT文件导入笔记 (=org-media-note-insert-note-from-noted=)
 
